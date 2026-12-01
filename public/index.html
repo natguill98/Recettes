@@ -1162,14 +1162,12 @@ span.disc-tag.disc-bleu{background:#1A8FD1}
       <div class="cs" id="t27bar">
         <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
           <button class="sbtn" id="t27-a" type="button">Tarif actuel</button>
-          <button class="sbtn" id="t27-b" type="button">Tarif 2027 (en attente)</button>
+          <button class="sbtn" id="t27-b" type="button">Tarif à venir (en attente)</button>
           <span id="t27-info" style="font-size:12px;color:var(--tx3)"></span>
         </div>
         <div id="t27-msg" style="font-size:12px;margin-top:8px;color:var(--tx2)"></div>
         <div id="t27-act" style="display:none;align-items:center;gap:8px;flex-wrap:wrap;margin-top:10px">
-          <label style="font-size:12px;color:var(--tx3)">Entree en vigueur</label>
-          <input type="date" id="t27-eff" style="padding:6px;border:0.5px solid var(--bd);border-radius:8px;font-size:12px">
-          <button class="sbtn" id="t27-activer" type="button" style="background:#3B6D11">Activer le tarif 2027</button>
+          <button class="sbtn" id="t27-activer" type="button" style="background:#3B6D11">Activer le tarif à venir</button>
           <button class="sbtn" id="t27-restaurer" type="button" style="background:var(--amber);display:none">Restaurer l'ancien tarif</button>
           <span id="t27-prog" style="font-size:12px;color:var(--tx3)"></span>
         </div>
@@ -5997,7 +5995,7 @@ if(Q('rc-previewbtn'))Q('rc-previewbtn').addEventListener('click',async function
     nChg++;rows.push(res);
   }
   }finally{if(_t27s)t27Leave(_t27s);}
-  var html='<div style="font-size:12px;color:var(--tx3);margin-bottom:6px">Apercu'+(t27Mode?' avec le <b>TARIF 2027</b>':'')+' - <b>rien n\'a ete enregistre</b>. Portee : '+rcPorteeTxt()+'</div>';
+  var html='<div style="font-size:12px;color:var(--tx3);margin-bottom:6px">Apercu'+(t27Mode?' avec le <b>TARIF A VENIR</b>':'')+' - <b>rien n\'a ete enregistre</b>. Portee : '+rcPorteeTxt()+'</div>';
   html+='<div style="font-size:12px;margin-bottom:8px">'+list.length+' recettes - <b>'+nChg+'</b> prix changeraient, '+nInch+' inchanges, '+nProt+' a marge protegee'+(nErr?', <span style="color:var(--red)">'+nErr+' en erreur</span>':'')+'</div>';
   if(rows.length){
     html+='<div style="max-height:320px;overflow:auto;border:0.5px solid var(--bd);border-radius:8px">';
@@ -6027,7 +6025,7 @@ if(Q('rc-previewbtn'))Q('rc-previewbtn').addEventListener('click',async function
 // ---- Recalcul reel ----
 document.getElementById('recalcbtn').addEventListener('click',async function(){
   var btn=document.getElementById('recalcbtn'),svd=document.getElementById('recalcsvd'),box=Q('rc-res');
-  if(t27Mode){toast('Mode 2027 : utilise l\'apercu, ou active le tarif.');return;}
+  if(t27Mode){toast('Mode tarif a venir : utilise l\'apercu, ou active le tarif.');return;}
   if(!rcMarquesSelec().length){toast('Selectionnez au moins une marque!');return;}
   var list=rcRecettesVisees();
   if(!list.length){toast('Aucune recette pour cette portee.');return;}
@@ -6064,8 +6062,8 @@ document.getElementById('recalcbtn').addEventListener('click',async function(){
 });
 
 
-// ===== TARIF 2027 EN ATTENTE =====
-// Les prix 2027 sont stockes a part (parametres: type='tarif_2027'). Rien d'actif ne change
+// ===== TARIF A VENIR (EN ATTENTE) =====
+// Les prix a venir sont stockes a part (parametres: type='tarif_attente'). Rien d'actif ne change
 // tant que l'admin n'appuie pas sur « Activer ». Structure creuse : seules les valeurs
 // differentes du tarif actuel sont gardees.
 var T27={bases:{},cp:{},pc:{},marges:{}},T27arch=null,t27Mode=false;
@@ -6097,17 +6095,15 @@ function t27Counts(t){
 }
 function t27Persist(){
   T27.maj=t27Today();
-  if(!t27Counts().tot)return sb.from('parametres').delete().eq('type','tarif_2027').eq('marque','data');
-  return sb.from('parametres').upsert({type:'tarif_2027',marque:'data',valeur:JSON.stringify(T27)},{onConflict:'type,marque'});
+  if(!t27Counts().tot)return sb.from('parametres').delete().eq('type','tarif_attente').eq('marque','data');
+  return sb.from('parametres').upsert({type:'tarif_attente',marque:'data',valeur:JSON.stringify(T27)},{onConflict:'type,marque'});
 }
 function t27Load(){
-  return sb.from('parametres').select('type,marque,valeur').in('type',['tarif_2027','tarif_archive']).then(function(r){
-    var keepEff=T27&&T27.eff;
+  return sb.from('parametres').select('type,marque,valeur').in('type',['tarif_attente','tarif_archive']).then(function(r){
     T27=t27Norm({});T27arch=null;
     (r.data||[]).forEach(function(x){
-      try{var o=JSON.parse(x.valeur);if(x.type==='tarif_2027')T27=t27Norm(o);else T27arch=t27Norm(o);}catch(e){}
+      try{var o=JSON.parse(x.valeur);if(x.type==='tarif_attente')T27=t27Norm(o);else T27arch=t27Norm(o);}catch(e){}
     });
-    if(!T27.eff&&keepEff)T27.eff=keepEff;
     t27Bar();if(t27Mode)t27Paint();
   });
 }
@@ -6205,9 +6201,9 @@ function t27SaveSec(btnId){
     });
   }
   t27Persist().then(function(r){
-    if(r&&r.error){toast('Erreur tarif 2027: '+r.error.message,4000);return;}
+    if(r&&r.error){toast('Erreur tarif a venir: '+r.error.message,4000);return;}
     t27Paint();t27Bar();
-    toast('Tarif 2027 sauvegarde - aucun prix actif modifie');
+    toast('Tarif a venir sauvegarde - aucun prix actif modifie');
   });
 }
 (function(){
@@ -6239,29 +6235,19 @@ function t27Bar(){
   var c=t27Counts();
   a.style.background=t27Mode?'#8a8a85':'#3B6D11';
   b.style.background=t27Mode?'#BA7517':'#8a8a85';
-  Q('t27-info').textContent=c.tot?(c.tot+' prix 2027 saisis ('+c.bases+' bases/cat. Pepin, '+c.cp+' colorants, '+c.pc+' catalyseurs, '+c.marges+' marges)'):'Aucun prix 2027 saisi';
-  var eff=T27.eff||'2027-01-01';
-  var pret=c.tot>0&&t27Today()>=eff;
+  Q('t27-info').textContent=c.tot?(c.tot+' prix a venir saisis ('+c.bases+' bases/cat. Pepin, '+c.cp+' colorants, '+c.pc+' catalyseurs, '+c.marges+' marges)'):'Aucun prix a venir saisi';
   var msg=t27Mode
-    ?'<b>Mode 2027</b> : tes saisies vont dans un tarif en attente. <b>Aucun prix actif ni aucune recette n\'est modifie.</b> Champ vide ou identique = prix actuel conserve. Les champs modifies sont en orange. Utilise « Apercu » plus bas pour voir l\'effet sur les recettes.'
-    :'Tu edites les prix <b>actifs</b> (ceux utilises aujourd\'hui). Pour preparer 2027 sans rien toucher, passe en « Tarif 2027 ».';
-  if(pret)msg='<span style="color:var(--red);font-weight:600">Date d\'entree en vigueur atteinte : le tarif 2027 est pret a activer.</span><br>'+msg;
+    ?'<b>Mode tarif a venir</b> : tes saisies vont dans un tarif en attente (nouvelle annee, ajustement de fournisseur...). <b>Aucun prix actif ni aucune recette n\'est modifie.</b> Champ vide ou identique = prix actuel conserve. Les champs modifies sont en orange. Utilise « Apercu » plus bas pour voir l\'effet sur les recettes.'
+    :'Tu edites les prix <b>actifs</b> (ceux utilises aujourd\'hui). Pour preparer de nouveaux prix sans rien toucher, passe en « Tarif a venir ».';
   Q('t27-msg').innerHTML=msg;
   var act=Q('t27-act');act.style.display=(isAdmin()&&(c.tot||T27arch))?'flex':'none';
-  Q('t27-eff').value=eff;
   Q('t27-activer').style.display=c.tot?'':'none';
   var rs=Q('t27-restaurer');rs.style.display=T27arch?'':'none';
   if(T27arch)rs.textContent='Restaurer l\'ancien tarif'+(T27arch.date?' ('+T27arch.date+')':'');
-  var pb=Q('rc-previewbtn');if(pb)pb.textContent=t27Mode?'Apercu avec tarif 2027 (n\'ecrit rien)':'Apercu (n\'ecrit rien)';
+  var pb=Q('rc-previewbtn');if(pb)pb.textContent=t27Mode?'Apercu avec tarif a venir (n\'ecrit rien)':'Apercu (n\'ecrit rien)';
 }
 Q('t27-a').addEventListener('click',function(){if(t27Mode)t27SetMode(false);});
 Q('t27-b').addEventListener('click',function(){if(!t27Mode)t27SetMode(true);});
-Q('t27-eff').addEventListener('change',function(){
-  T27.eff=this.value||'2027-01-01';
-  if(t27Counts().tot)t27Persist();
-  t27Bar();
-});
-
 // ---- Activation / restauration ----
 function t27Snapshot(t){
   var s={bases:{},cp:{},pc:{},marges:{},date:t27Today()};
@@ -6301,8 +6287,20 @@ async function t27Push(t){
   }
   return errs;
 }
-async function t27RecalcTout(label){
-  var list=recs.filter(function(r){return['Pepin','International','Devoe','Disolac'].indexOf(r.marque)>=0;});
+function t27Marques(t){
+  var m={};
+  Object.keys(t.bases||{}).forEach(function(id){var b=allBases.filter(function(x){return String(x.id)===String(id);})[0];if(b&&b.marque)m[b.marque]=1;});
+  Object.keys(t.pc||{}).forEach(function(id){var b=allPC.filter(function(x){return String(x.id)===String(id);})[0];if(b&&b.marque)m[b.marque]=1;});
+  Object.keys(t.cp||{}).forEach(function(id){
+    var c=allCP.filter(function(x){return String(x.id)===String(id);})[0];if(!c)return;
+    var f=familleOf(c);
+    if(f==='inter'){m.International=1;m.Devoe=1;}else if(f==='disolac')m.Disolac=1;else m.Pepin=1;
+  });
+  Object.keys(t.marges||{}).forEach(function(k){m[k]=1;});
+  return Object.keys(m);
+}
+async function t27RecalcTout(label,marquesVisees){
+  var list=recs.filter(function(r){return(marquesVisees||['Pepin','International','Devoe','Disolac']).indexOf(r.marque)>=0;});
   var n=0,err=0,inch=0,prog=Q('t27-prog');
   for(var i=0;i<list.length;i++){
     prog.textContent=label+' '+(i+1)+' / '+list.length+'...';
@@ -6315,8 +6313,9 @@ async function t27RecalcTout(label){
 function t27Busy(on){['t27-activer','t27-restaurer','t27-a','t27-b'].forEach(function(id){var e=Q(id);if(e)e.disabled=on;});}
 Q('t27-activer').addEventListener('click',async function(){
   if(!isAdmin()){toast('Reserve a l\'admin.');return;}
-  var c=t27Counts();if(!c.tot){toast('Aucun prix 2027 saisi.');return;}
-  if(!confirm('ACTIVER LE TARIF 2027 ?\n\n'+c.bases+' bases/cat. Pepin, '+c.cp+' colorants, '+c.pc+' catalyseurs, '+c.marges+' marges seront mis en vigueur.\nTOUTES les recettes seront ensuite recalculees (marges speciales conservees, historique des prix alimente).\n\nL\'ancien tarif est archive : tu pourras le restaurer.\n\nTu as fait l\'apercu 2027 ?'))return;
+  var c=t27Counts();if(!c.tot){toast('Aucun prix a venir saisi.');return;}
+  var mqs=t27Marques(T27);
+  if(!confirm('ACTIVER LE TARIF A VENIR ?\n\n'+c.bases+' bases/cat. Pepin, '+c.cp+' colorants, '+c.pc+' catalyseurs, '+c.marges+' marges seront mis en vigueur.\nLes recettes des marques touchees ('+(mqs.join(', ')||'aucune')+') seront ensuite recalculees (marges speciales conservees, historique des prix alimente).\n\nL\'ancien tarif est archive : tu pourras le restaurer.\n\nTu as fait l\'apercu ?'))return;
   t27Busy(true);
   try{
     await loadCatalogues();await loadRecs();
@@ -6327,28 +6326,29 @@ Q('t27-activer').addEventListener('click',async function(){
       T27.archive_ok=true;T27arch=t27Norm(snap);await t27Persist();
     }
     var errs=await t27Push(T27);
-    if(errs.length){alert('Erreur d\'ecriture ('+errs.length+') : '+errs[0]+'\n\nRecalcul NON lance. Le tarif 2027 est conserve : tu peux reessayer (c\'est sans risque).');return;}
+    if(errs.length){alert('Erreur d\'ecriture ('+errs.length+') : '+errs[0]+'\n\nRecalcul NON lance. Le tarif a venir est conserve : tu peux reessayer (c\'est sans risque).');return;}
     await loadCatalogues();
-    var rr=await t27RecalcTout('Recalcul');
-    await sb.from('parametres').delete().eq('type','tarif_2027').eq('marque','data');
-    var eff=T27.eff;T27=t27Norm({});T27.eff=eff;
+    var rr=await t27RecalcTout('Recalcul',mqs);
+    await sb.from('parametres').delete().eq('type','tarif_attente').eq('marque','data');
+    T27=t27Norm({});
     await loadRecs();
     t27SetMode(false);t27Load();
-    toast('Tarif 2027 actif : '+rr.n+' prix mis a jour'+(rr.err?' ('+rr.err+' erreurs)':''),6000);
-    var box=Q('rc-res');if(box)box.innerHTML='<div style="font-size:12px"><b>Tarif 2027 active.</b> '+rr.n+' prix mis a jour, '+rr.inch+' inchanges'+(rr.err?', <span style="color:var(--red)">'+rr.err+' en erreur</span>':'')+' sur '+rr.tot+' recettes.</div>';
+    toast('Tarif a venir actif : '+rr.n+' prix mis a jour'+(rr.err?' ('+rr.err+' erreurs)':''),6000);
+    var box=Q('rc-res');if(box)box.innerHTML='<div style="font-size:12px"><b>Tarif a venir active.</b> '+rr.n+' prix mis a jour, '+rr.inch+' inchanges'+(rr.err?', <span style="color:var(--red)">'+rr.err+' en erreur</span>':'')+' sur '+rr.tot+' recettes.</div>';
   }catch(e){alert('Erreur : '+(e&&e.message||e));}
   finally{t27Busy(false);t27Bar();}
 });
 Q('t27-restaurer').addEventListener('click',async function(){
   if(!isAdmin()||!T27arch){return;}
-  if(!confirm('RESTAURER L\'ANCIEN TARIF ('+(T27arch.date||'?')+') ?\n\nLes couts reviennent a l\'archive et TOUTES les recettes sont recalculees.'))return;
+  if(!confirm('RESTAURER L\'ANCIEN TARIF ('+(T27arch.date||'?')+') ?\n\nLes couts reviennent a l\'archive et les recettes des marques touchees sont recalculees.'))return;
   t27Busy(true);
   try{
     await loadCatalogues();await loadRecs();
+    var mqr=t27Marques(T27arch);
     var errs=await t27Push(T27arch);
     if(errs.length){alert('Erreur d\'ecriture : '+errs[0]+'\nRecalcul NON lance.');return;}
     await loadCatalogues();
-    var rr=await t27RecalcTout('Recalcul');
+    var rr=await t27RecalcTout('Recalcul',mqr);
     await sb.from('parametres').delete().eq('type','tarif_archive').eq('marque','dernier');
     T27arch=null;await loadRecs();
     t27SetMode(false);t27Load();
