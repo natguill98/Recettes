@@ -429,6 +429,15 @@ span.disc-tag.disc-bleu{background:#1A8FD1}
 }
 
 
+
+/* ===== Tarif 2027 (en attente) ===== */
+#v-couts.mode27 .t27chg{background:#FAEEDA!important;border-color:#EF9F27!important}
+#v-couts.mode27 .t27lock{background:var(--bg2,#f3f3f0)!important;color:var(--tx3,#888)!important;pointer-events:none}
+#v-couts.mode27 .t27off{opacity:.4;pointer-events:none}
+#v-couts.mode27 .brow .rm,#v-couts.mode27 .crow3 .rm,#v-couts.mode27 #addbtn-pepin,#v-couts.mode27 #addbtn-inter,#v-couts.mode27 #addbtn-disolac,#v-couts.mode27 #addcol-pepin,#v-couts.mode27 #addcol-inter,#v-couts.mode27 #addcol-disolac,#v-couts.mode27 #addcatbtn,#v-couts.mode27 #addcatpepinbtn,#v-couts.mode27 #recalcbtn{display:none!important}
+#t27bar{margin-bottom:12px;border:0.5px solid var(--bd)}
+#v-couts.mode27 #t27bar{border:1.5px solid #EF9F27;background:#FFF8EC}
+
 /* Correctifs mobile — section Coûts et Prix */
 @media(max-width:760px){
   #v-couts{
@@ -1150,6 +1159,21 @@ span.disc-tag.disc-bleu{background:#1A8FD1}
     </div>
 
     <div class="view" id="v-couts">
+      <div class="cs" id="t27bar">
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+          <button class="sbtn" id="t27-a" type="button">Tarif actuel</button>
+          <button class="sbtn" id="t27-b" type="button">Tarif 2027 (en attente)</button>
+          <span id="t27-info" style="font-size:12px;color:var(--tx3)"></span>
+        </div>
+        <div id="t27-msg" style="font-size:12px;margin-top:8px;color:var(--tx2)"></div>
+        <div id="t27-act" style="display:none;align-items:center;gap:8px;flex-wrap:wrap;margin-top:10px">
+          <label style="font-size:12px;color:var(--tx3)">Entree en vigueur</label>
+          <input type="date" id="t27-eff" style="padding:6px;border:0.5px solid var(--bd);border-radius:8px;font-size:12px">
+          <button class="sbtn" id="t27-activer" type="button" style="background:#3B6D11">Activer le tarif 2027</button>
+          <button class="sbtn" id="t27-restaurer" type="button" style="background:var(--amber);display:none">Restaurer l'ancien tarif</button>
+          <span id="t27-prog" style="font-size:12px;color:var(--tx3)"></span>
+        </div>
+      </div>
       <div class="cgr">
         <div class="cs">
           <div class="cst">Marges par marque</div>
@@ -2654,7 +2678,7 @@ sb.auth.getSession().then(function(r){if(r.data&&r.data.session&&r.data.session.
 // TABS
 document.querySelectorAll('.tab').forEach(function(t){
   t.addEventListener('click',function(){
-    if(t.dataset.tab==='couts'&&canP()){loadBases();loadCP();loadCats();if(typeof rcFillFiltres==='function')rcFillFiltres();loadAeroCfg().then(renderAeroProduits);loadRendCfg().then(renderRendProduits);loadDiscontinues().then(renderDiscontinues);}
+    if(t.dataset.tab==='couts'&&canP()){if(typeof t27Load==='function')t27Load();loadBases();loadCP();loadCats();if(typeof rcFillFiltres==='function')rcFillFiltres();loadAeroCfg().then(renderAeroProduits);loadRendCfg().then(renderRendProduits);loadDiscontinues().then(renderDiscontinues);}
     if(t.dataset.tab==='conversions'){initConversions();}
     if(t.dataset.tab==='portail'){loadPortail();}
     if(t.dataset.tab==='reglages'){loadReglages();}
@@ -5963,6 +5987,8 @@ if(Q('rc-previewbtn'))Q('rc-previewbtn').addEventListener('click',async function
   btn.textContent='Calcul...';btn.disabled=true;
   await loadCatalogues();
   var rows=[],nChg=0,nInch=0,nErr=0,nProt=0;
+  var _t27s=t27Mode?t27Enter():null;
+  try{
   for(var i=0;i<list.length;i++){
     var res=await recalcUneRecette(list[i],{dryRun:true});
     if(res.statut==='erreur'){nErr++;rows.push({r:list[i],err:res.msg});continue;}
@@ -5970,7 +5996,8 @@ if(Q('rc-previewbtn'))Q('rc-previewbtn').addEventListener('click',async function
     if(res.statut==='inchange'){nInch++;continue;}
     nChg++;rows.push(res);
   }
-  var html='<div style="font-size:12px;color:var(--tx3);margin-bottom:6px">Apercu - <b>rien n\'a ete enregistre</b>. Portee : '+rcPorteeTxt()+'</div>';
+  }finally{if(_t27s)t27Leave(_t27s);}
+  var html='<div style="font-size:12px;color:var(--tx3);margin-bottom:6px">Apercu'+(t27Mode?' avec le <b>TARIF 2027</b>':'')+' - <b>rien n\'a ete enregistre</b>. Portee : '+rcPorteeTxt()+'</div>';
   html+='<div style="font-size:12px;margin-bottom:8px">'+list.length+' recettes - <b>'+nChg+'</b> prix changeraient, '+nInch+' inchanges, '+nProt+' a marge protegee'+(nErr?', <span style="color:var(--red)">'+nErr+' en erreur</span>':'')+'</div>';
   if(rows.length){
     html+='<div style="max-height:320px;overflow:auto;border:0.5px solid var(--bd);border-radius:8px">';
@@ -6000,6 +6027,7 @@ if(Q('rc-previewbtn'))Q('rc-previewbtn').addEventListener('click',async function
 // ---- Recalcul reel ----
 document.getElementById('recalcbtn').addEventListener('click',async function(){
   var btn=document.getElementById('recalcbtn'),svd=document.getElementById('recalcsvd'),box=Q('rc-res');
+  if(t27Mode){toast('Mode 2027 : utilise l\'apercu, ou active le tarif.');return;}
   if(!rcMarquesSelec().length){toast('Selectionnez au moins une marque!');return;}
   var list=rcRecettesVisees();
   if(!list.length){toast('Aucune recette pour cette portee.');return;}
@@ -6033,6 +6061,300 @@ document.getElementById('recalcbtn').addEventListener('click',async function(){
   if(box)box.innerHTML=html;
   toast(updated+' prix recalcules!');
   rcMajCompteur();
+});
+
+
+// ===== TARIF 2027 EN ATTENTE =====
+// Les prix 2027 sont stockes a part (parametres: type='tarif_2027'). Rien d'actif ne change
+// tant que l'admin n'appuie pas sur « Activer ». Structure creuse : seules les valeurs
+// differentes du tarif actuel sont gardees.
+var T27={bases:{},cp:{},pc:{},marges:{}},T27arch=null,t27Mode=false;
+var T27F={
+  bases:{c1:'cout_1gal',c3:'cout_3gal',c5:'cout_5gal',k1l:'catalyseur_cout_1l',k1:'catalyseur_cout_1gal',k5:'catalyseur_cout_5gal'},
+  cp:{g:'cout_gallon',r:'cout_gr_direct'},
+  pc:{k1l:'catalyseur_cout_1l',k1:'catalyseur_cout_1gal',k5:'catalyseur_cout_5gal'}
+};
+function t27Norm(t){t=t||{};['bases','cp','pc','marges'].forEach(function(k){t[k]=t[k]||{};});return t;}
+function t27Today(){var d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
+function t27Src(sec){return sec==='bases'?allBases:sec==='cp'?allCP:allPC;}
+function t27Cur(sec,id,f){
+  var o=t27Src(sec).filter(function(x){return String(x.id)===String(id);})[0];
+  if(!o)return null;
+  var v=parseFloat(o[T27F[sec][f]]);return(isNaN(v)||!v)?null:v;
+}
+function t27Same(a,b){return a!==null&&b!==null&&Math.abs(a-b)<1e-10;}
+function t27Set(sec,id,f,v){
+  var cur=t27Cur(sec,id,f);
+  var o=T27[sec][id]||(T27[sec][id]={});
+  if(v===null||t27Same(v,cur))delete o[f];else o[f]=v;
+  if(!Object.keys(o).length)delete T27[sec][id];
+}
+function t27Counts(t){
+  t=t||T27;var c={bases:0,cp:0,pc:0,marges:0};
+  ['bases','cp','pc'].forEach(function(s){Object.keys(t[s]||{}).forEach(function(id){if(Object.keys(t[s][id]).length)c[s]++;});});
+  c.marges=Object.keys(t.marges||{}).length;
+  c.tot=c.bases+c.cp+c.pc+c.marges;return c;
+}
+function t27Persist(){
+  T27.maj=t27Today();
+  if(!t27Counts().tot)return sb.from('parametres').delete().eq('type','tarif_2027').eq('marque','data');
+  return sb.from('parametres').upsert({type:'tarif_2027',marque:'data',valeur:JSON.stringify(T27)},{onConflict:'type,marque'});
+}
+function t27Load(){
+  return sb.from('parametres').select('type,marque,valeur').in('type',['tarif_2027','tarif_archive']).then(function(r){
+    var keepEff=T27&&T27.eff;
+    T27=t27Norm({});T27arch=null;
+    (r.data||[]).forEach(function(x){
+      try{var o=JSON.parse(x.valeur);if(x.type==='tarif_2027')T27=t27Norm(o);else T27arch=t27Norm(o);}catch(e){}
+    });
+    if(!T27.eff&&keepEff)T27.eff=keepEff;
+    t27Bar();if(t27Mode)t27Paint();
+  });
+}
+
+// ---- Surcouche : copies des catalogues avec les valeurs 2027 (aperçu seulement) ----
+function t27Build(){
+  var ob=allBases.map(function(b){
+    var c=Object.assign({},b),o=T27.bases[b.id];
+    if(o){Object.keys(o).forEach(function(f){c[T27F.bases[f]]=o[f];});c.cout_gallon=c.cout_1gal||c.cout_3gal||c.cout_5gal||0;}
+    return c;
+  });
+  var oc=allCP.map(function(p){
+    var c=Object.assign({},p),o=T27.cp[p.id];
+    if(o){
+      if(o.g!==undefined){c.cout_gallon=o.g;c.cout_oz=o.g/128;}
+      if(o.r!==undefined){c.cout_gr_direct=o.r;c.poids_gr_gal=o.r;}
+    }
+    return c;
+  });
+  var op=allPC.map(function(p){
+    var c=Object.assign({},p),o=T27.pc[p.id];
+    if(o)Object.keys(o).forEach(function(f){c[T27F.pc[f]]=o[f];});
+    return c;
+  });
+  var om=Object.assign({},marges);Object.keys(T27.marges).forEach(function(k){om[k]=T27.marges[k];});
+  return{b:ob,c:oc,p:op,m:om};
+}
+function t27Enter(){var s={b:allBases,c:allCP,p:allPC,m:marges},o=t27Build();allBases=o.b;allCP=o.c;allPC=o.p;marges=o.m;return s;}
+function t27Leave(s){allBases=s.b;allCP=s.c;allPC=s.p;marges=s.m;}
+
+// ---- Affichage du mode 2027 dans les tableaux de Gestion ----
+var T27_FIELDS=[
+  {sel:'#brows-pepin .brow,#brows-inter .brow,#brows-disolac .brow',sec:'bases',idk:'id',f:[['.bc1','c1'],['.bc3','c3'],['.bc5','c5']],lock:['.bp','.bn','.bm','.bmg']},
+  {sel:'#crows-pepin .crow3,#crows-inter .crow3,#crows-disolac .crow3',sec:'cp',idk:'id',f:[['.cpg','g'],['.cpp','r']],lock:['.cpn','.cpm','.cpd']},
+  {sel:'#catrows .brow',sec:'pc',idk:'id',f:[['.cat1l','k1l'],['.cat1','k1'],['.cat5','k5']],lock:['.catp','.catm','.catn']},
+  {sel:'#catrows-pepin .brow',sec:'bases',idk:'baseid',f:[['.cat1l','k1l'],['.cat1','k1'],['.cat5','k5']],lock:['.catbp','.catn']}
+];
+function t27RowId(row,idk,spec){
+  if(idk==='baseid'){var sl=row.querySelector('.catbp');return(sl&&sl.value)||row.dataset.baseid||'';}
+  return row.dataset.id||'';
+}
+function t27Paint(){
+  if(!t27Mode)return;
+  T27_FIELDS.forEach(function(spec){
+    document.querySelectorAll(spec.sel).forEach(function(row){
+      var id=t27RowId(row,spec.idk);
+      spec.lock.forEach(function(q){var el=row.querySelector(q);if(el){el.readOnly=true;el.classList.add('t27lock');}});
+      spec.f.forEach(function(x){
+        var el=row.querySelector(x[0]);if(!el)return;
+        var o=id&&T27[spec.sec][id];
+        var has=!!(o&&o[x[1]]!==undefined);
+        if(has)el.value=o[x[1]];
+        el.classList.toggle('t27chg',has);
+        if(!id)el.readOnly=true;
+      });
+    });
+  });
+  // marges
+  [['p','Pepin'],['d','Disolac'],['i','International'],['v','Devoe']].forEach(function(k){
+    var inp=Q('div-'+k[0]),mg=Q('mg-'+k[0]);if(!inp)return;
+    var v=T27.marges[k[1]];
+    inp.value=(v!==undefined)?v:'';
+    inp.classList.toggle('t27chg',v!==undefined);
+    if(mg){var d=(v!==undefined)?v:marges[k[1]];if(d)mg.textContent=Math.round((1-d)*100)+'%';}
+  });
+  ['disc_rows','aero_prods','rend_rows'].forEach(function(id){var e=Q(id);if(e&&e.closest('.cs'))e.closest('.cs').classList.add('t27off');});
+}
+function t27Unpaint(){
+  document.querySelectorAll('.t27off').forEach(function(e){e.classList.remove('t27off');});
+  [['p','Pepin'],['d','Disolac'],['i','International'],['v','Devoe']].forEach(function(k){
+    var inp=Q('div-'+k[0]);if(inp){inp.value='';inp.classList.remove('t27chg');}
+  });
+  if(typeof updateMargesUI==='function')updateMargesUI();
+}
+
+// ---- Sauvegarde en mode 2027 (n'ecrit RIEN dans les tables actives) ----
+function t27SaveSec(btnId){
+  T27=t27Norm(T27);
+  T27.archive_ok=false;
+  function num(el){var v=parseFloat(el&&el.value);return(isNaN(v)||!v)?null:v;}
+  function walk(spec){
+    document.querySelectorAll(spec.sel).forEach(function(row){
+      var id=t27RowId(row,spec.idk);if(!id)return;
+      spec.f.forEach(function(x){t27Set(spec.sec,id,x[1],num(row.querySelector(x[0])));});
+    });
+  }
+  if(btnId==='savebases')walk(T27_FIELDS[0]);
+  else if(btnId==='savecols')walk(T27_FIELDS[1]);
+  else if(btnId==='savecats')walk(T27_FIELDS[2]);
+  else if(btnId==='savecatspepin')walk(T27_FIELDS[3]);
+  else if(btnId==='savemg'){
+    [['p','Pepin'],['d','Disolac'],['i','International'],['v','Devoe']].forEach(function(k){
+      var v=parseFloat(Q('div-'+k[0]).value);
+      if(!isNaN(v)&&v>0&&v<=1&&!t27Same(v,marges[k[1]]))T27.marges[k[1]]=v;else delete T27.marges[k[1]];
+    });
+  }
+  t27Persist().then(function(r){
+    if(r&&r.error){toast('Erreur tarif 2027: '+r.error.message,4000);return;}
+    t27Paint();t27Bar();
+    toast('Tarif 2027 sauvegarde - aucun prix actif modifie');
+  });
+}
+(function(){
+  var v=Q('v-couts');if(!v)return;
+  v.addEventListener('click',function(e){
+    if(!t27Mode)return;
+    var b=e.target.closest&&e.target.closest('#savebases,#savecols,#savecats,#savecatspepin,#savemg');
+    if(!b)return;
+    e.stopImmediatePropagation();e.preventDefault();
+    t27SaveSec(b.id);
+  },true);
+  var tm=null;
+  var obs=new MutationObserver(function(){if(t27Mode){clearTimeout(tm);tm=setTimeout(t27Paint,0);}});
+  ['brows-pepin','brows-inter','brows-disolac','crows-pepin','crows-inter','crows-disolac','catrows','catrows-pepin'].forEach(function(id){
+    var e=Q(id);if(e)obs.observe(e,{childList:true});
+  });
+})();
+
+// ---- Barre de controle ----
+function t27SetMode(on){
+  t27Mode=!!on;
+  Q('v-couts').classList.toggle('mode27',t27Mode);
+  if(t27Mode){t27Paint();}
+  else{t27Unpaint();loadBases();loadCP();loadCats();}
+  t27Bar();
+}
+function t27Bar(){
+  var a=Q('t27-a'),b=Q('t27-b');if(!a||!b)return;
+  var c=t27Counts();
+  a.style.background=t27Mode?'#8a8a85':'#3B6D11';
+  b.style.background=t27Mode?'#BA7517':'#8a8a85';
+  Q('t27-info').textContent=c.tot?(c.tot+' prix 2027 saisis ('+c.bases+' bases/cat. Pepin, '+c.cp+' colorants, '+c.pc+' catalyseurs, '+c.marges+' marges)'):'Aucun prix 2027 saisi';
+  var eff=T27.eff||'2027-01-01';
+  var pret=c.tot>0&&t27Today()>=eff;
+  var msg=t27Mode
+    ?'<b>Mode 2027</b> : tes saisies vont dans un tarif en attente. <b>Aucun prix actif ni aucune recette n\'est modifie.</b> Champ vide ou identique = prix actuel conserve. Les champs modifies sont en orange. Utilise « Apercu » plus bas pour voir l\'effet sur les recettes.'
+    :'Tu edites les prix <b>actifs</b> (ceux utilises aujourd\'hui). Pour preparer 2027 sans rien toucher, passe en « Tarif 2027 ».';
+  if(pret)msg='<span style="color:var(--red);font-weight:600">Date d\'entree en vigueur atteinte : le tarif 2027 est pret a activer.</span><br>'+msg;
+  Q('t27-msg').innerHTML=msg;
+  var act=Q('t27-act');act.style.display=(isAdmin()&&(c.tot||T27arch))?'flex':'none';
+  Q('t27-eff').value=eff;
+  Q('t27-activer').style.display=c.tot?'':'none';
+  var rs=Q('t27-restaurer');rs.style.display=T27arch?'':'none';
+  if(T27arch)rs.textContent='Restaurer l\'ancien tarif'+(T27arch.date?' ('+T27arch.date+')':'');
+  var pb=Q('rc-previewbtn');if(pb)pb.textContent=t27Mode?'Apercu avec tarif 2027 (n\'ecrit rien)':'Apercu (n\'ecrit rien)';
+}
+Q('t27-a').addEventListener('click',function(){if(t27Mode)t27SetMode(false);});
+Q('t27-b').addEventListener('click',function(){if(!t27Mode)t27SetMode(true);});
+Q('t27-eff').addEventListener('change',function(){
+  T27.eff=this.value||'2027-01-01';
+  if(t27Counts().tot)t27Persist();
+  t27Bar();
+});
+
+// ---- Activation / restauration ----
+function t27Snapshot(t){
+  var s={bases:{},cp:{},pc:{},marges:{},date:t27Today()};
+  ['bases','cp','pc'].forEach(function(sec){
+    Object.keys(t[sec]||{}).forEach(function(id){
+      s[sec][id]={};Object.keys(t[sec][id]).forEach(function(f){s[sec][id][f]=t27Cur(sec,id,f);});
+    });
+  });
+  Object.keys(t.marges||{}).forEach(function(k){s.marges[k]=marges[k];});
+  return s;
+}
+async function t27Push(t){
+  var errs=[],tbl={bases:'bases',cp:'colorants_prix',pc:'produits_catalyseurs'};
+  var secs=['bases','cp','pc'];
+  for(var si=0;si<secs.length;si++){
+    var sec=secs[si],ids=Object.keys(t[sec]||{});
+    for(var i=0;i<ids.length;i++){
+      var id=ids[i],o=t[sec][id],data={};
+      Object.keys(o).forEach(function(f){data[T27F[sec][f]]=o[f];});
+      if(sec==='bases'){
+        var b=allBases.filter(function(x){return String(x.id)===String(id);})[0]||{};
+        var m=Object.assign({},b,data);data.cout_gallon=m.cout_1gal||m.cout_3gal||m.cout_5gal||0;
+      }
+      if(sec==='cp'){
+        if('cout_gallon' in data)data.cout_oz=data.cout_gallon?data.cout_gallon/128:null;
+        if('cout_gr_direct' in data)data.poids_gr_gal=data.cout_gr_direct;
+      }
+      var r=await sb.from(tbl[sec]).update(data).eq('id',id);
+      if(r.error)errs.push(r.error.message);
+    }
+  }
+  var mk=Object.keys(t.marges||{});
+  for(var j=0;j<mk.length;j++){
+    var v=parseFloat(t.marges[mk[j]]);if(!(v>0))continue;
+    var r2=await sb.from('parametres').upsert({type:'marge',marque:mk[j],valeur:String(v)},{onConflict:'type,marque'});
+    if(r2.error)errs.push(r2.error.message);else marges[mk[j]]=v;
+  }
+  return errs;
+}
+async function t27RecalcTout(label){
+  var list=recs.filter(function(r){return['Pepin','International','Devoe','Disolac'].indexOf(r.marque)>=0;});
+  var n=0,err=0,inch=0,prog=Q('t27-prog');
+  for(var i=0;i<list.length;i++){
+    prog.textContent=label+' '+(i+1)+' / '+list.length+'...';
+    var res=await recalcUneRecette(list[i],{});
+    if(res.statut==='erreur')err++;else if(res.statut==='inchange')inch++;else n++;
+  }
+  prog.textContent='';
+  return{n:n,err:err,inch:inch,tot:list.length};
+}
+function t27Busy(on){['t27-activer','t27-restaurer','t27-a','t27-b'].forEach(function(id){var e=Q(id);if(e)e.disabled=on;});}
+Q('t27-activer').addEventListener('click',async function(){
+  if(!isAdmin()){toast('Reserve a l\'admin.');return;}
+  var c=t27Counts();if(!c.tot){toast('Aucun prix 2027 saisi.');return;}
+  if(!confirm('ACTIVER LE TARIF 2027 ?\n\n'+c.bases+' bases/cat. Pepin, '+c.cp+' colorants, '+c.pc+' catalyseurs, '+c.marges+' marges seront mis en vigueur.\nTOUTES les recettes seront ensuite recalculees (marges speciales conservees, historique des prix alimente).\n\nL\'ancien tarif est archive : tu pourras le restaurer.\n\nTu as fait l\'apercu 2027 ?'))return;
+  t27Busy(true);
+  try{
+    await loadCatalogues();await loadRecs();
+    if(!T27.archive_ok){
+      var snap=t27Snapshot(T27);
+      var ra=await sb.from('parametres').upsert({type:'tarif_archive',marque:'dernier',valeur:JSON.stringify(snap)},{onConflict:'type,marque'});
+      if(ra.error){alert('Archive impossible, rien n\'est modifie : '+ra.error.message);return;}
+      T27.archive_ok=true;T27arch=t27Norm(snap);await t27Persist();
+    }
+    var errs=await t27Push(T27);
+    if(errs.length){alert('Erreur d\'ecriture ('+errs.length+') : '+errs[0]+'\n\nRecalcul NON lance. Le tarif 2027 est conserve : tu peux reessayer (c\'est sans risque).');return;}
+    await loadCatalogues();
+    var rr=await t27RecalcTout('Recalcul');
+    await sb.from('parametres').delete().eq('type','tarif_2027').eq('marque','data');
+    var eff=T27.eff;T27=t27Norm({});T27.eff=eff;
+    await loadRecs();
+    t27SetMode(false);t27Load();
+    toast('Tarif 2027 actif : '+rr.n+' prix mis a jour'+(rr.err?' ('+rr.err+' erreurs)':''),6000);
+    var box=Q('rc-res');if(box)box.innerHTML='<div style="font-size:12px"><b>Tarif 2027 active.</b> '+rr.n+' prix mis a jour, '+rr.inch+' inchanges'+(rr.err?', <span style="color:var(--red)">'+rr.err+' en erreur</span>':'')+' sur '+rr.tot+' recettes.</div>';
+  }catch(e){alert('Erreur : '+(e&&e.message||e));}
+  finally{t27Busy(false);t27Bar();}
+});
+Q('t27-restaurer').addEventListener('click',async function(){
+  if(!isAdmin()||!T27arch){return;}
+  if(!confirm('RESTAURER L\'ANCIEN TARIF ('+(T27arch.date||'?')+') ?\n\nLes couts reviennent a l\'archive et TOUTES les recettes sont recalculees.'))return;
+  t27Busy(true);
+  try{
+    await loadCatalogues();await loadRecs();
+    var errs=await t27Push(T27arch);
+    if(errs.length){alert('Erreur d\'ecriture : '+errs[0]+'\nRecalcul NON lance.');return;}
+    await loadCatalogues();
+    var rr=await t27RecalcTout('Recalcul');
+    await sb.from('parametres').delete().eq('type','tarif_archive').eq('marque','dernier');
+    T27arch=null;await loadRecs();
+    t27SetMode(false);t27Load();
+    toast('Ancien tarif restaure : '+rr.n+' prix mis a jour',6000);
+  }catch(e){alert('Erreur : '+(e&&e.message||e));}
+  finally{t27Busy(false);t27Bar();}
 });
 
 // CATALYSEURS — Inter/Devoe par produit, Pepin par base
