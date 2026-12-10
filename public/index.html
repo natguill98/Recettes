@@ -1747,6 +1747,24 @@ function bandeauDiscontinue(r){
     l.map(function(d){return '<div class="disc-l">'+esc(d.message)+'</div>';}).join('')+
     '</div>';
 }
+// Recette masquee a la teinte : seuls admin et comptoir la voient.
+function recettesVisibles(list){return canP()?list:list.filter(function(x){return !x.masquee_teinte;});}
+function pastilleMasquee(r){return r.masquee_teinte?'<span class="disc-tag disc-rouge">masquee teinte</span>':'';}
+function basculerMasquee(id,btn){
+  if(!canP())return;
+  var r=recs.filter(function(x){return x.id===id;})[0];if(!r)return;
+  var val=!r.masquee_teinte;
+  btn.disabled=true;
+  sb.from('recettes').update({masquee_teinte:val}).eq('id',id).select('id').then(function(res){
+    btn.disabled=false;
+    if(res.error||!(res.data||[]).length){toast('Erreur : '+(res.error?res.error.message:'aucune modification'),4500);return;}
+    r.masquee_teinte=val;
+    renderClients();
+    if(selClient)renderProduits();
+    if(selId===id)openDetail(id);
+    toast(val?'Recette masquee a la teinte.':'Recette visible a la teinte.');
+  });
+}
 function pastilleDiscontinue(r){
   var l=discontinuesDeRecette(r);
   if(!l.length)return '';
@@ -3716,7 +3734,7 @@ function loadRecs(){
     fetchAll('colorants'),
     fetchAll('prix')
   ]).then(function(results){
-    var rdata=results[0];
+    var rdata=recettesVisibles(results[0]);
     var colMap={};results[1].forEach(function(c){if(!colMap[c.recette_id])colMap[c.recette_id]=[];colMap[c.recette_id].push(c);});
     var pm={};results[2].forEach(function(p){pm[p.recette_id]=p;});
     recs=rdata.map(function(rec){return Object.assign({},rec,{colorants:colMap[rec.id]||[],prix:pm[rec.id]?[pm[rec.id]]:[]});});
@@ -3778,7 +3796,7 @@ function renderClients(){
         var sw=r.couleur_hex?'<div class="csw" style="background:'+r.couleur_hex+'"></div>':'';
         var pi2=canP()&&p&&p.prix_gallon?'<span style="font-size:12px;font-weight:600;color:var(--amber)">'+parseFloat(p.prix_gallon).toFixed(2)+' $</span>':'';
         var db2=canP()&&p?dbdg(p.date_prix):'';
-        row.innerHTML='<div class="cleft">'+sw+'<div class="cinfo"><div class="cname2">'+r.couleur+pastilleDiscontinue(r)+'</div><div class="csub"><span class="tctag">'+tcOf(r)+'</span> - '+r.client+(r.numero_couleur?' - #'+r.numero_couleur:'')+' - '+(r.quantite||'Gallon')+' - '+r.marque+'</div></div></div><div class="cright">'+pi2+db2+'<span style="color:var(--tx3);font-size:14px;">></span></div>';
+        row.innerHTML='<div class="cleft">'+sw+'<div class="cinfo"><div class="cname2">'+r.couleur+pastilleDiscontinue(r)+pastilleMasquee(r)+'</div><div class="csub"><span class="tctag">'+tcOf(r)+'</span> - '+r.client+(r.numero_couleur?' - #'+r.numero_couleur:'')+' - '+(r.quantite||'Gallon')+' - '+r.marque+'</div></div></div><div class="cright">'+pi2+db2+'<span style="color:var(--tx3);font-size:14px;">></span></div>';
         row.addEventListener('click',(function(rec,navList){return function(){saveSearchScroll();_detailFrom='search';_navList=navList;_navIdx=navList.indexOf(rec.id);openDetail(rec.id);};})(r,searchNavList));
         body.appendChild(row);
       });
@@ -3997,7 +4015,7 @@ function renderProduits(){
       var sw=r.couleur_hex?'<div class="csw" style="background:'+r.couleur_hex+'"></div>':'';
       var pi2=canP()&&p&&p.prix_gallon?'<span style="font-size:12px;font-weight:600;color:var(--amber)">'+parseFloat(p.prix_gallon).toFixed(2)+' $</span>':'';
       var db2=canP()&&p?dbdg(p.date_prix):'';
-      row.innerHTML='<div class="cleft">'+sw+'<div class="cinfo"><div class="cname2">'+r.couleur+pastilleDiscontinue(r)+'</div><div class="csub"><span class="tctag">'+tcOf(r)+'</span> - '+(r.numero_couleur?'#'+r.numero_couleur+' - ':'')+( r.quantite||'Gallon')+' - '+r.marque+'</div></div></div><div class="cright">'+pi2+db2+'<span style="color:var(--tx3);font-size:14px;">></span></div>';
+      row.innerHTML='<div class="cleft">'+sw+'<div class="cinfo"><div class="cname2">'+r.couleur+pastilleDiscontinue(r)+pastilleMasquee(r)+'</div><div class="csub"><span class="tctag">'+tcOf(r)+'</span> - '+(r.numero_couleur?'#'+r.numero_couleur+' - ':'')+( r.quantite||'Gallon')+' - '+r.marque+'</div></div></div><div class="cright">'+pi2+db2+'<span style="color:var(--tx3);font-size:14px;">></span></div>';
       row.addEventListener('click',(function(rec,navList){return function(){saveProdsScroll();_detailFrom='produits';_navList=navList;_navIdx=navList.indexOf(rec.id);openDetail(rec.id);};})(r,prodsNavList));
       body.appendChild(row);
     });
@@ -4122,7 +4140,7 @@ function openDetail(id){
     return nb;
   }
 
-  Q('detpan').innerHTML=bandeauDiscontinue(r)+'<div class="dhead"><div class="dhl">'+sw+'<div><div class="dtit">'+r.couleur+'</div><div class="dsub">'+r.client+(r.numero_couleur?' - #'+r.numero_couleur:'')+'</div></div></div><div style="display:flex;flex-direction:column;gap:4px;align-items:flex-end"><span class="bdg '+mcls(r.marque)+'">'+r.marque+'</span><span class="bdg bq">'+(r.quantite||'Gallon')+'</span></div></div>'+(r.notes?'<div class="note-box"><div class="note-label">📝 Notes</div><div class="note-text">'+r.notes+'</div></div>':'')+'<div class="stit">Informations generales</div><div class="igrid"><div><div class="ik">Produit</div><div class="iv">'+(r.produit||'-')+'</div></div><div><div class="ik">Code base</div><div class="iv">'+(r.numero_base||'-')+'</div></div><div><div class="ik">Format</div><div class="iv">'+(r.quantite||'Gallon')+'</div></div><div><div class="ik">Date de creation</div><div class="iv">'+fmtD(r.date_recette)+'</div></div></div><div class="stit">Colorants</div>'+colTable+prixHTML+convCarteHTML(r)+aeroCarteHTML(r);
+  Q('detpan').innerHTML=(r.masquee_teinte?'<div class="hbox" style="border-color:var(--red);color:var(--red)"><b>Masquée à la teinte</b> : visible par admin et comptoir seulement.</div>':'')+bandeauDiscontinue(r)+'<div class="dhead"><div class="dhl">'+sw+'<div><div class="dtit">'+r.couleur+'</div><div class="dsub">'+r.client+(r.numero_couleur?' - #'+r.numero_couleur:'')+'</div></div></div><div style="display:flex;flex-direction:column;gap:4px;align-items:flex-end"><span class="bdg '+mcls(r.marque)+'">'+r.marque+'</span><span class="bdg bq">'+(r.quantite||'Gallon')+'</span></div></div>'+(r.notes?'<div class="note-box"><div class="note-label">📝 Notes</div><div class="note-text">'+r.notes+'</div></div>':'')+'<div class="stit">Informations generales</div><div class="igrid"><div><div class="ik">Produit</div><div class="iv">'+(r.produit||'-')+'</div></div><div><div class="ik">Code base</div><div class="iv">'+(r.numero_base||'-')+'</div></div><div><div class="ik">Format</div><div class="iv">'+(r.quantite||'Gallon')+'</div></div><div><div class="ik">Date de creation</div><div class="iv">'+fmtD(r.date_recette)+'</div></div></div><div class="stit">Colorants</div>'+colTable+prixHTML+convCarteHTML(r)+aeroCarteHTML(r);
   convBrancher(r);
   aeroBrancher(r);
   if(_navList.length>1){Q('detpan').insertBefore(makeNavBar(true),Q('detpan').firstChild);}
@@ -4192,6 +4210,14 @@ function openDetail(id){
   bsauv.style.cssText='background:#fff4e5;color:#B36B00;border-color:#B36B00';
   bsauv.addEventListener('click',function(){openSauvetageModal(id);});
   eb.appendChild(bsauv);
+  // Masquer a la teinte (colorants discontinues) : admin et comptoir seulement
+  if(canP()){
+    var bm=document.createElement('button');bm.className='be';
+    bm.textContent=r.masquee_teinte?'Rendre visible à la teinte':'Masquer à la teinte';
+    bm.style.cssText='background:var(--red-l);color:var(--red);border-color:var(--red)';
+    bm.addEventListener('click',function(){basculerMasquee(id,bm);});
+    eb.appendChild(bm);
+  }
   eb.appendChild(bx);
   // Nav précédente/suivante dans le même bloc
   if(_navList.length>1){eb.appendChild(makeNavBar());}
@@ -6782,11 +6808,11 @@ Q('sauv-search').addEventListener('click',function(){
   var profilMistint=buildYProfile(r.colorants,mode,factorMistint);
   Q('sauv-results').innerHTML='<p style="color:var(--tx3);font-size:13px">Recherche en cours...</p>';
 
-  sb.from('recettes').select('id,client,couleur,numero_couleur,quantite,colorants(nom,quantite,unite)')
+  sb.from('recettes').select('id,client,couleur,numero_couleur,quantite,masquee_teinte,colorants(nom,quantite,unite)')
     .eq('marque',r.marque).eq('produit',r.produit).eq('numero_base',r.numero_base).neq('id',r.id)
     .then(function(resp){
       if(resp.error){Q('sauv-results').innerHTML='<p style="color:var(--red)">Erreur: '+esc(resp.error.message)+'</p>';return;}
-      var candidats=(resp.data||[]).filter(function(c){return c.colorants&&c.colorants.length;});
+      var candidats=recettesVisibles(resp.data||[]).filter(function(c){return c.colorants&&c.colorants.length;});
       var sauvables=[];
       var seen={}; // signature de formule -> index dans sauvables, pour dédoublonner
       candidats.forEach(function(c){
