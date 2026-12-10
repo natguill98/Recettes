@@ -1281,6 +1281,7 @@ span.disc-tag.disc-bleu{background:#1A8FD1}
           <div class="csd"><b>Décoche</b> les produits qui ne s'encannent pas — tout est encannable par défaut. Il faut aussi que la masse du gallon soit renseignée (colonne <b>g/gal</b> des bases, plus haut).</div>
           <div style="display:flex;gap:14px;flex-wrap:wrap;margin:14px 0 4px">
             <div class="fg" style="max-width:190px"><label>Grammes par canette</label><input type="number" id="aero_g_canette" step="1" min="1" placeholder="110"></div>
+            <div class="fg" style="max-width:190px"><label>Grammes par canette Synthane</label><input type="number" id="aero_g_synthane" step="1" min="1" placeholder="115"></div>
             <div class="fg" style="max-width:250px"><label>g par once de colorant (défaut)</label><input type="number" id="aero_g_par_oz" step="0.1" min="0.1" placeholder="33"></div>
             <div class="fg" style="max-width:170px"><label>Frais fixe / canette</label><input type="number" id="aero_frais_base" step="0.01" min="0" placeholder="14.95"></div>
             <div class="fg" style="max-width:190px"><label>Frais si petite quantité</label><input type="number" id="aero_frais_petit" step="0.01" min="0" placeholder="19.95"></div>
@@ -1970,14 +1971,14 @@ function convBrancher(r){
 
 /* =====================================================================
    CANETTES AEROSOL
-   Regle de base : une canette recoit 110 g de peinture — base + colorants,
+   Regle de base : une canette recoit 110 g de peinture (115 g en Synthane) — base + colorants,
    NON catalysee. Le nombre de canettes tirees d'un contenant depend donc de
    la masse du produit, pas de son volume.
    Les prix ne changent pas : la canette reste au tarif existant
    (prix du gallon / 24 + 14,95 $).
    ===================================================================== */
-var AERO_DEF={g_canette:110,g_par_oz:33,frais_base:14.95,frais_petit:19.95,seuil_petit:6};
-var aeroCfg={g_canette:110,g_par_oz:33,frais_base:14.95,frais_petit:19.95,seuil_petit:6};
+var AERO_DEF={g_canette:110,g_synthane:115,g_par_oz:33,frais_base:14.95,frais_petit:19.95,seuil_petit:6};
+var aeroCfg={g_canette:110,g_synthane:115,g_par_oz:33,frais_base:14.95,frais_petit:19.95,seuil_petit:6};
 var produitsEncannables={};
 
 function cleProduitAero(marque,produit){return (marque||'')+'|'+normProd(produit);}
@@ -1991,7 +1992,7 @@ function estEncannable(r){
 function loadAeroCfg(){
   return sb.from('parametres').select('type,marque,valeur').in('type',['aerosol','encannable']).then(function(res){
     produitsEncannables={};
-    aeroCfg={g_canette:AERO_DEF.g_canette,g_par_oz:AERO_DEF.g_par_oz,
+    aeroCfg={g_canette:AERO_DEF.g_canette,g_synthane:AERO_DEF.g_synthane,g_par_oz:AERO_DEF.g_par_oz,
               frais_base:AERO_DEF.frais_base,frais_petit:AERO_DEF.frais_petit,seuil_petit:AERO_DEF.seuil_petit};
     (res.data||[]).forEach(function(x){
       if(x.type==='aerosol'){var v=parseFloat(x.valeur);if(v>0)aeroCfg[x.marque]=v;}
@@ -2000,6 +2001,9 @@ function loadAeroCfg(){
     return aeroCfg;
   });
 }
+
+// Grammes de peinture par canette : le Synthane en demande plus que le reste.
+function gCanette(r){return r&&estSynthane(r.marque,r.produit)?aeroCfg.g_synthane:aeroCfg.g_canette;}
 
 // Base correspondant a une recette — meme regle de selection que le calcul des couts.
 function baseDeRecette(r){
@@ -2089,12 +2093,12 @@ function masseRecette(r){
 function aPeserPour(r,n){
   var m=masseRecette(r);
   if(m.manquants.length||!(m.total>0))return{manquants:m.manquants.length?m.manquants:['masse totale inconnue']};
-  var besoin=n*aeroCfg.g_canette,f=besoin/m.total;
+  var besoin=n*gCanette(r),f=besoin/m.total;
   return{
     besoin:besoin,facteur:f,masseTotale:m.total,approx:m.approx,
     base:m.base*f,
     colorants:m.colorants.map(function(c){return{nom:c.nom,g:c.g*f};}),
-    maxCanettes:Math.floor(m.total/aeroCfg.g_canette),
+    maxCanettes:Math.floor(m.total/gCanette(r)),
     manquants:[]
   };
 }
@@ -2106,7 +2110,7 @@ function canettesRestantes(r,quantiteRestante){
   if(m.manquants.length||!(m.total>0))return null;
   var f=AERO_FRACTIONS[quantiteRestante];
   if(f===undefined)f=1;
-  return Math.floor((m.total*f)/aeroCfg.g_canette);
+  return Math.floor((m.total*f)/gCanette(r));
 }
 function fmtG(g){return (Math.round(g*10)/10).toFixed(1).replace('.',',')+' g';}
 
@@ -2119,12 +2123,12 @@ function aeroCarteHTML(r){
     return head+'<div class="hbox" style="border-color:var(--amber);background:var(--amber-l);color:var(--amber)">'+
       'Calcul impossible : '+esc(m.manquants.join(' ; '))+'.</div>';
   }
-  var max=Math.floor(m.total/aeroCfg.g_canette);
+  var max=Math.floor(m.total/gCanette(r));
   var choix=[1,2,3,6,12,24].map(function(n){
     return '<button type="button" class="aeroq" data-n="'+n+'">'+n+'</button>';
   }).join('');
   return head+'<div class="pbox">'+
-    '<div class="pbh"><span class="pbt">'+aeroCfg.g_canette+' g de peinture par canette</span>'+
+    '<div class="pbh"><span class="pbt">'+gCanette(r)+' g de peinture par canette</span>'+
       '<span style="font-size:11px;color:var(--tx3)">'+esc(libelleQty(r.quantite))+' = '+fmtG(m.total)+
       (m.approx?' (approx.)':'')+' — donne '+max+' canette'+(max!==1?'s':'')+'</span></div>'+
     '<div class="aerobar"><span style="font-size:13px;font-weight:500">Combien de canettes ?</span>'+
@@ -2256,6 +2260,7 @@ function basesDuProduit(marque,produit){
 function renderAeroProduits(){
   var box=Q('aero_prods');if(!box)return;
   if(Q('aero_g_canette'))Q('aero_g_canette').value=aeroCfg.g_canette;
+  if(Q('aero_g_synthane'))Q('aero_g_synthane').value=aeroCfg.g_synthane;
   if(Q('aero_g_par_oz'))Q('aero_g_par_oz').value=aeroCfg.g_par_oz;
   if(Q('aero_frais_base'))Q('aero_frais_base').value=aeroCfg.frais_base;
   if(Q('aero_frais_petit'))Q('aero_frais_petit').value=aeroCfg.frais_petit;
@@ -2287,11 +2292,13 @@ function saveAeroCfg(){
   var btn=Q('save_aero');btn.disabled=true;btn.textContent='Sauvegarde...';
   var rows=[];
   var gc=parseFloat((Q('aero_g_canette')||{}).value)||AERO_DEF.g_canette;
+  var gs=parseFloat((Q('aero_g_synthane')||{}).value)||AERO_DEF.g_synthane;
   var go=parseFloat((Q('aero_g_par_oz')||{}).value)||AERO_DEF.g_par_oz;
   var fb=parseFloat((Q('aero_frais_base')||{}).value);if(!(fb>=0))fb=AERO_DEF.frais_base;
   var fp=parseFloat((Q('aero_frais_petit')||{}).value);if(!(fp>=0))fp=AERO_DEF.frais_petit;
   var sp=parseInt((Q('aero_seuil')||{}).value,10);if(!(sp>=1))sp=AERO_DEF.seuil_petit;
   rows.push({type:'aerosol',marque:'g_canette',valeur:String(gc)});
+  rows.push({type:'aerosol',marque:'g_synthane',valeur:String(gs)});
   rows.push({type:'aerosol',marque:'g_par_oz',valeur:String(go)});
   rows.push({type:'aerosol',marque:'frais_base',valeur:String(fb)});
   rows.push({type:'aerosol',marque:'frais_petit',valeur:String(fp)});
