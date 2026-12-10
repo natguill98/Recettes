@@ -1747,9 +1747,9 @@ function bandeauDiscontinue(r){
     l.map(function(d){return '<div class="disc-l">'+esc(d.message)+'</div>';}).join('')+
     '</div>';
 }
-// Recette masquee a la teinte : seuls admin et comptoir la voient.
-function recettesVisibles(list){return canP()?list:list.filter(function(x){return !x.masquee_teinte;});}
-function pastilleMasquee(r){return r.masquee_teinte?'<span class="disc-tag disc-rouge">masquee teinte</span>':'';}
+// Recette masquee a la production. Seuls admin et comptoir peuvent la masquer.
+function recettesVisibles(list){return role!=='production'?list:list.filter(function(x){return !x.masquee_teinte;});}
+function pastilleMasquee(r){return r.masquee_teinte?'<span class="disc-tag disc-rouge">masquee production</span>':'';}
 function basculerMasquee(id,btn){
   if(!canP())return;
   var r=recs.filter(function(x){return x.id===id;})[0];if(!r)return;
@@ -1762,7 +1762,7 @@ function basculerMasquee(id,btn){
     renderClients();
     if(selClient)renderProduits();
     if(selId===id)openDetail(id);
-    toast(val?'Recette masquee a la teinte.':'Recette visible a la teinte.');
+    toast(val?'Recette masquee a la production.':'Recette visible a la production.');
   });
 }
 function pastilleDiscontinue(r){
@@ -4140,7 +4140,7 @@ function openDetail(id){
     return nb;
   }
 
-  Q('detpan').innerHTML=(r.masquee_teinte?'<div class="hbox" style="border-color:var(--red);color:var(--red)"><b>Masquée à la teinte</b> : visible par admin et comptoir seulement.</div>':'')+bandeauDiscontinue(r)+'<div class="dhead"><div class="dhl">'+sw+'<div><div class="dtit">'+r.couleur+'</div><div class="dsub">'+r.client+(r.numero_couleur?' - #'+r.numero_couleur:'')+'</div></div></div><div style="display:flex;flex-direction:column;gap:4px;align-items:flex-end"><span class="bdg '+mcls(r.marque)+'">'+r.marque+'</span><span class="bdg bq">'+(r.quantite||'Gallon')+'</span></div></div>'+(r.notes?'<div class="note-box"><div class="note-label">📝 Notes</div><div class="note-text">'+r.notes+'</div></div>':'')+'<div class="stit">Informations generales</div><div class="igrid"><div><div class="ik">Produit</div><div class="iv">'+(r.produit||'-')+'</div></div><div><div class="ik">Code base</div><div class="iv">'+(r.numero_base||'-')+'</div></div><div><div class="ik">Format</div><div class="iv">'+(r.quantite||'Gallon')+'</div></div><div><div class="ik">Date de creation</div><div class="iv">'+fmtD(r.date_recette)+'</div></div></div><div class="stit">Colorants</div>'+colTable+prixHTML+convCarteHTML(r)+aeroCarteHTML(r);
+  Q('detpan').innerHTML=(r.masquee_teinte?'<div class="hbox" style="border-color:var(--red);color:var(--red)"><b>Masquée à la production</b> : les comptes production ne voient pas cette recette.</div>':'')+bandeauDiscontinue(r)+'<div class="dhead"><div class="dhl">'+sw+'<div><div class="dtit">'+r.couleur+'</div><div class="dsub">'+r.client+(r.numero_couleur?' - #'+r.numero_couleur:'')+'</div></div></div><div style="display:flex;flex-direction:column;gap:4px;align-items:flex-end"><span class="bdg '+mcls(r.marque)+'">'+r.marque+'</span><span class="bdg bq">'+(r.quantite||'Gallon')+'</span></div></div>'+(r.notes?'<div class="note-box"><div class="note-label">📝 Notes</div><div class="note-text">'+r.notes+'</div></div>':'')+'<div class="stit">Informations generales</div><div class="igrid"><div><div class="ik">Produit</div><div class="iv">'+(r.produit||'-')+'</div></div><div><div class="ik">Code base</div><div class="iv">'+(r.numero_base||'-')+'</div></div><div><div class="ik">Format</div><div class="iv">'+(r.quantite||'Gallon')+'</div></div><div><div class="ik">Date de creation</div><div class="iv">'+fmtD(r.date_recette)+'</div></div></div><div class="stit">Colorants</div>'+colTable+prixHTML+convCarteHTML(r)+aeroCarteHTML(r);
   convBrancher(r);
   aeroBrancher(r);
   if(_navList.length>1){Q('detpan').insertBefore(makeNavBar(true),Q('detpan').firstChild);}
@@ -4210,10 +4210,10 @@ function openDetail(id){
   bsauv.style.cssText='background:#fff4e5;color:#B36B00;border-color:#B36B00';
   bsauv.addEventListener('click',function(){openSauvetageModal(id);});
   eb.appendChild(bsauv);
-  // Masquer a la teinte (colorants discontinues) : admin et comptoir seulement
+  // Masquer a la production (colorants discontinues) : admin et comptoir seulement
   if(canP()){
     var bm=document.createElement('button');bm.className='be';
-    bm.textContent=r.masquee_teinte?'Rendre visible à la teinte':'Masquer à la teinte';
+    bm.textContent=r.masquee_teinte?'Rendre visible à la production':'Masquer à la production';
     bm.style.cssText='background:var(--red-l);color:var(--red);border-color:var(--red)';
     bm.addEventListener('click',function(){basculerMasquee(id,bm);});
     eb.appendChild(bm);
