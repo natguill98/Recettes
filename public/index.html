@@ -4290,8 +4290,7 @@ function printFiche(id){
     pages=makePage(false,'');
   }
 
-  var win=window.open('','_blank','width=800,height=900');
-  win.document.write('<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Recette - '+r.couleur+'</title><style>'+
+  var docHtml='<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Recette - '+r.couleur+'</title><style>'+
     '*{box-sizing:border-box;margin:0;padding:0}'+
     'body{font-family:system-ui,sans-serif;font-size:12px;color:#111;background:#fff}'+
     '.page{padding:20px 24px;max-width:780px;margin:0 auto;page-break-after:always}'+
@@ -4315,10 +4314,17 @@ function printFiche(id){
     'tr.prix-row td{font-weight:600;font-size:14px}'+
     'tr.prix-row td:last-child{color:#3B6D11}'+
     '@media print{body{-webkit-print-color-adjust:exact;print-color-adjust:exact}.page{padding:12px 16px}}'+
-    '</style></head><body>'+pages+'</body></html>');
-  win.document.close();
-  win.focus();
-  setTimeout(function(){win.print();},400);
+    '</style></head><body>'+pages+'</body></html>';
+  // Iframe cache: pas de popup a bloquer (navigateur/PWA)
+  var old=document.getElementById('print-frame');if(old)old.remove();
+  var fr=document.createElement('iframe');fr.id='print-frame';
+  fr.style.cssText='position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden';
+  document.body.appendChild(fr);
+  var fd=fr.contentWindow.document;fd.open();fd.write(docHtml);fd.close();
+  var done=false;
+  function go(){if(done)return;done=true;try{fr.contentWindow.focus();fr.contentWindow.print();}catch(e){alert('Impression impossible: '+e.message);}}
+  var im=fd.querySelector('img');
+  if(im&&!im.complete){im.onload=go;im.onerror=go;setTimeout(go,2500);}else{setTimeout(go,150);}
 }
 // ── ÉTIQUETTES BROTHER QL-800 ──────────────────────────────────────
 var _labelRecId=null;
